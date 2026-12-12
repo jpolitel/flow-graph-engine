@@ -78,8 +78,10 @@ interface GenerationResult {
   majore la longueur des chemins qu'elles contiennent : celles qui ne peuvent plus dépasser
   le meilleur chemin trouvé sont écartées, et la recherche s'arrête quand il n'en reste
   aucune. C'est cet invariant, et non une heuristique, qui autorise l'élagage.
-- Si les marches échouent à atteindre `targetLength`, les composantes d'au plus 14 nœuds
-  sont explorées **exhaustivement**, sous budget d'expansions borné (0.3). L'ordre de
+- Si les marches échouent à atteindre `targetLength`, les composantes sont explorées
+  **exhaustivement**, de la plus grande à la plus petite, sous un budget d'expansions borné
+  et partagé par tout l'appel (0.3, plafond de 14 nœuds retiré en 0.3.1 : c'est la densité,
+  pas le nombre de nœuds, qui rend une exploration coûteuse). L'ordre de
   parcours y est tiré au sort : sans cela, la garantie de trouver un chemin existant se
   paierait d'une séquence toujours identique — ce qui, pour une app de génération, serait
   une régression fonctionnelle, pas une amélioration.
@@ -209,6 +211,11 @@ flow-graph-engine/
   de celles qui ne peuvent plus faire mieux (leur taille majore la longueur des chemins
   qu'elles contiennent), et exploration exhaustive des composantes d'au plus 14 nœuds quand
   les marches échouent. `getMaxReachableLength` devient exact sur ces composantes.
+- **v0.3.1 — fait.** Plafond de 14 nœuds retiré : seul le budget d'expansions, désormais
+  partagé par toutes les composantes d'un appel, décide de l'exhaustivité. Motivé par
+  RopeR, dont le catalogue forme une composante de 15 nœuds qui s'épuise en 429 expansions
+  mais que le plafond renvoyait à l'heuristique. Surcoût mesuré : environ +12 ms par appel
+  sur les grands graphes que le budget ne suffit pas à prouver.
 - v0.4+ : rien de tranché. Pistes ouvertes — exposer au consommateur si la borne retournée
   est exacte ou seulement minorante, rendre les seuils d'exhaustivité configurables, ou
   contraindre la génération (nœud d'arrivée imposé, tags interdits).
@@ -229,7 +236,11 @@ flow-graph-engine/
 - Les fixtures `trap` et `twinPaths` existent pour éprouver l'exhaustivité : un départ tiré
   au sort y tombe presque toujours sur un cul-de-sac, si bien qu'un test à `maxAttempts: 1`
   échoue sans elle et réussit avec. Vérifié en rejouant les tests contre l'implémentation
-  précédente — un test qui passe dans les deux cas ne prouve rien.
+  précédente — un test qui passe dans les deux cas ne prouve rien. `largeTrap` reprend le
+  même piège à 20 nœuds pour éprouver l'absence de plafond en nombre de nœuds (0.3.1) :
+  ses deux tests échouent contre la 0.3.0.
+- `.gitattributes` force les fins de ligne en LF : sans lui, `core.autocrlf=true` sous
+  Windows faisait échouer Prettier en local sur des fichiers intacts.
 - CI : `.github/workflows/ci.yml` (lint, typecheck, tests, build sur Node 20 et 22) et
   `.github/workflows/publish.yml` (publication npm sur tag `vX.Y.Z`, avec vérification de
   cohérence entre le tag et la version du `package.json`).

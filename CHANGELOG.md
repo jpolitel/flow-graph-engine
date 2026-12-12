@@ -7,6 +7,26 @@ au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.3.1] — 2026-12-12
+
+### Modifié
+
+- L'exploration exhaustive n'est plus réservée aux composantes d'au plus 14 nœuds : seul le
+  budget d'expansions décide désormais. Le plafond rejetait des composantes peu reliées dont
+  l'exploration complète ne coûtait que quelques centaines d'expansions sur 50 000.
+  `getMaxReachableLength` devient ainsi exact sur bien plus de graphes, et `generateSequence`
+  trouve un chemin existant là où les marches seules pouvaient le manquer.
+- Le budget de l'exploration exhaustive est **partagé** entre les composantes d'un même
+  appel au lieu d'être alloué à chacune : le coût d'un appel reste borné quel que soit le
+  nombre de composantes.
+
+### Notes
+
+- Coût mesuré sous Node sur des graphes aléatoires de 60 et 200 nœuds, où le budget
+  s'épuise sans rien prouver : environ +12 ms par appel de `getMaxReachableLength`. Sur les
+  graphes que le budget suffit à prouver, la borne cesse de fluctuer d'un appel à l'autre.
+- Aucun changement d'API.
+
 ## [0.3.0] — 2026-08-21
 
 ### Ajouté
