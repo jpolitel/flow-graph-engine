@@ -12,19 +12,23 @@ const DEFAULT_MAX_ATTEMPTS = 50;
 const EXPANSION_BUDGET = 2000;
 
 /**
- * Taille maximale d'une composante soumise à l'exploration exhaustive. Au-delà,
- * le nombre de chemins simples rend l'exhaustivité hors de portée quoi qu'il
- * arrive, et seules les marches aléatoires restent praticables.
- */
-const EXACT_MAX_NODES = 14;
-
-/**
- * Budget d'expansions de l'exploration exhaustive. C'est lui, et non la seule
- * taille de la composante, qui décide en dernier ressort : une composante de 14
- * nœuds peu reliée se prouve, la même densément reliée épuise le budget et
- * bascule sur l'heuristique.
+ * Budget d'expansions de l'exploration exhaustive, **partagé par toutes les
+ * composantes d'un même appel**. C'est lui seul qui décide si une composante
+ * peut être prouvée : le coût réel d'une exploration dépend de la densité des
+ * arêtes bien plus que du nombre de nœuds. Une composante de 15 nœuds peu
+ * reliée s'épuise en quelques centaines d'expansions, une composante de 12
+ * nœuds tous reliés entre eux ne s'épuise jamais.
+ *
+ * Le partage borne le coût d'un appel, quel que soit le nombre de composantes.
+ * Une fois le budget épuisé, le résultat reste un minorant, comme pour les
+ * seules marches aléatoires.
  */
 const EXACT_EXPANSION_BUDGET = 50000;
+
+/** Budget d'expansions restant, décrémenté au fil des explorations exhaustives. */
+interface ExpansionBudget {
+  remaining: number;
+}
 
 /** Sous-graphe induit par les nœuds autorisés. */
 interface Subgraph {
@@ -284,6 +288,9 @@ function walk(
  * dès que `targetLength` est atteinte : le chemin retourné est alors un minorant
  * et non un optimum prouvé. L'appelant n'a pas à faire la différence — il
  * conserve simplement le plus long chemin qu'il a vu.
+ *
+ * `budget` est partagé avec les explorations des autres composantes du même
+ * appel : ce qui est consommé ici n'est plus disponible pour elles.
  */
 function exactLongestPath(
   subgraph: Subgraph,
@@ -292,19 +299,19 @@ function exactLongestPath(
   targetLength: number,
   random: () => number,
   weightOf: (id: string) => number,
+  budget: ExpansionBudget,
 ): string[] {
   const visited = new Set<string>();
   const path: string[] = [];
   let best: string[] = [];
-  let budget = EXACT_EXPANSION_BUDGET;
   let exhausted = false;
 
   const explore = (id: string): void => {
-    if (budget <= 0) {
+    if (budget.remaining <= 0) {
       exhausted = true;
       return;
     }
-    budget -= 1;
+    budget.remaining -= 1;
 
     visited.add(id);
     path.push(id);
@@ -387,13 +394,14 @@ function search(
     }
   }
 
-  // Les marches sont bornées : elles peuvent manquer un chemin qui existe. Sur
-  // une composante assez petite pour être épuisée, l'exploration exhaustive
-  // tranche — au prix d'un budget lui aussi borné.
+  // Les marches sont bornées : elles peuvent manquer un chemin qui existe.
+  // L'exploration exhaustive tranche alors, composante par composante, tant
+  // que le budget commun le permet. Les composantes sont parcourues de la plus
+  // grande à la plus petite : c'est la plus grande qui peut le plus apporter.
   if (best.length < targetLength) {
+    const budget: ExpansionBudget = { remaining: EXACT_EXPANSION_BUDGET };
     for (const component of reachable) {
-      if (component.length <= best.length) break;
-      if (component.length > EXACT_MAX_NODES) continue;
+      if (component.length <= best.length || budget.remaining <= 0) break;
 
       const exact = exactLongestPath(
         subgraph,
@@ -402,6 +410,7 @@ function search(
         targetLength,
         random,
         startWeightOf,
+        budget,
       );
       if (exact.length > best.length) best = exact;
       if (best.length >= targetLength) break;
@@ -455,9 +464,11 @@ export function generateSequence(
 /**
  * Longueur maximale atteignable dans le sous-graphe autorisé.
  *
- * Valeur **heuristique** : c'est un minorant obtenu par les mêmes marches
- * aléatoires que `generateSequence`, pas l'optimum exact (plus long chemin =
- * NP-difficile). Utile pour afficher une borne indicative avant génération.
+ * Valeur **exacte** quand l'exploration exhaustive a pu épuiser la composante
+ * concernée dans son budget, ce qui est le cas des graphes peu reliés même au-delà
+ * d'une dizaine de nœuds. Sinon, c'est un minorant obtenu par les mêmes marches
+ * aléatoires que `generateSequence` (plus long chemin = NP-difficile). Utile pour
+ * afficher une borne indicative avant génération.
  */
 export function getMaxReachableLength(
   graph: Graph,

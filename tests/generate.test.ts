@@ -6,6 +6,7 @@ import {
   dense,
   isolated,
   largeDense,
+  largeTrap,
   multiTagged,
   node,
   scattered,
@@ -646,11 +647,29 @@ describe('generateSequence — composantes et exhaustivité', () => {
     }
   });
 
-  it('reste heuristique sur une composante trop grande, sans échouer', () => {
+  it('explore exhaustivement une grande composante peu reliée', () => {
+    const graph = buildGraph(largeTrap);
+
+    // 20 nœuds, au-delà de l'ancien plafond de 14 : seul le budget décide
+    // désormais. Une marche unique part le plus souvent d'un cul-de-sac ou du
+    // milieu de la chaîne ; sans exhaustivité, ce test serait instable.
+    for (let i = 0; i < 30; i += 1) {
+      const result = generateSequence(graph, {
+        knownNodeIds: allIds(largeTrap),
+        targetLength: 6,
+        maxAttempts: 1,
+      });
+
+      expect(result.sequence).toEqual(['h', 'p1', 'p2', 'p3', 'p4', 'p5']);
+      expect(result.truncated).toBe(false);
+    }
+  });
+
+  it('reste heuristique sur une composante trop dense, sans échouer', () => {
     const graph = buildGraph(largeDense);
 
-    // 20 nœuds : au-delà du seuil d'exhaustivité. Le graphe étant dense, les
-    // marches suffisent à parcourir tous les nœuds.
+    // 20 nœuds tous reliés : aucun budget raisonnable n'en épuise les chemins.
+    // Le graphe étant dense, les marches suffisent à parcourir tous les nœuds.
     const result = generateSequence(graph, {
       knownNodeIds: allIds(largeDense),
       targetLength: 20,
@@ -773,7 +792,19 @@ describe('getMaxReachableLength', () => {
     ).toBe(1);
   });
 
-  it('reste exploitable sur une composante trop grande pour l’exhaustivité', () => {
+  it('donne la borne exacte sur une grande composante peu reliée', () => {
+    const graph = buildGraph(largeTrap);
+
+    // La cible vaut la taille du sous-graphe (20) et n'est jamais atteinte :
+    // c'est l'exploration exhaustive, menée à terme, qui prouve 6.
+    for (let i = 0; i < 30; i += 1) {
+      expect(
+        getMaxReachableLength(graph, { knownNodeIds: allIds(largeTrap), maxAttempts: 1 }),
+      ).toBe(6);
+    }
+  });
+
+  it('reste exploitable sur une composante trop dense pour l’exhaustivité', () => {
     expect(
       getMaxReachableLength(buildGraph(largeDense), {
         knownNodeIds: allIds(largeDense),

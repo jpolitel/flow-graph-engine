@@ -115,9 +115,11 @@ La recherche procède composante par composante, de la plus grande à la plus pe
 s'arrête dès qu'une composante ne peut plus dépasser le meilleur chemin déjà trouvé — sa
 taille majorant la longueur des chemins qu'elle contient.
 
-> **Exacte** sur les composantes assez petites pour être explorées entièrement (jusqu'à 14
-> nœuds, et sous réserve d'un budget d'expansions). Au-delà, la valeur retombe sur un
-> minorant obtenu par marches aléatoires : la recherche du plus long chemin est NP-difficile.
+> **Exacte** dès que la composante a pu être explorée entièrement dans le budget
+> d'expansions, ce qui dépend de sa densité plus que de son nombre de nœuds : un graphe peu
+> relié de plusieurs dizaines de nœuds se prouve, un graphe complet d'une douzaine non.
+> Sinon, la valeur retombe sur un minorant obtenu par marches aléatoires : la recherche du
+> plus long chemin est NP-difficile.
 
 ### `findDanglingReferences(nodes): { nodeId, field, missingId }[]`
 
@@ -143,8 +145,10 @@ majore la longueur des chemins simples qu'elle contient : celles qui ne peuvent 
 dépasser le meilleur chemin déjà trouvé sont écartées, ce qui évite d'y gaspiller des
 tentatives et permet d'arrêter la recherche dès qu'aucune ne peut faire mieux.
 
-Si les marches n'atteignent pas `targetLength`, les composantes assez petites (≤ 14 nœuds)
-sont explorées **exhaustivement**, sous budget d'expansions borné. L'ordre de parcours de
+Si les marches n'atteignent pas `targetLength`, les composantes sont explorées
+**exhaustivement**, de la plus grande à la plus petite, sous un budget d'expansions borné et
+partagé par tout l'appel : c'est ce budget, et non un nombre de nœuds, qui décide de ce qui
+peut être prouvé, et il borne le coût d'un appel quel que soit le graphe. L'ordre de parcours de
 cette exploration est lui aussi tiré au sort : la garantie de trouver un chemin qui existe
 ne se paie donc pas d'une séquence figée, et une graine reste reproductible.
 

@@ -1,8 +1,10 @@
 name: CI
 
+# `develop` est la branche de travail : sans elle ici, la CI ne se déclenchait
+# qu'au moment du merge sur `main`, soit bien trop tard pour servir de garde-fou.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 jobs:

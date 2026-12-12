@@ -101,13 +101,32 @@ export const twinPaths: GraphNode[] = [
   node('b3'),
 ];
 
+/**
+ * Même piège que `trap`, à 20 nœuds : `h` ouvre sur quatorze culs-de-sac et sur
+ * une seule chaîne `p1 -> … -> p5`. Le plus long chemin, `h -> p1 -> … -> p5`,
+ * est unique et vaut 6. La composante est grande mais peu reliée : son
+ * exploration exhaustive ne coûte que quelques dizaines d'expansions, ce qui
+ * éprouve le fait que c'est le budget, et non le nombre de nœuds, qui décide.
+ */
+export const largeTrap: GraphNode[] = [
+  node('h', {
+    successors: [...Array.from({ length: 14 }, (_unused, i) => `dead${i + 1}`), 'p1'],
+  }),
+  ...Array.from({ length: 14 }, (_unused, i) => node(`dead${i + 1}`)),
+  node('p1', { successors: ['p2'] }),
+  node('p2', { successors: ['p3'] }),
+  node('p3', { successors: ['p4'] }),
+  node('p4', { successors: ['p5'] }),
+  node('p5'),
+];
+
 /** Trois nœuds isolés : autant de composantes d'un seul nœud. */
 export const scattered: GraphNode[] = [node('s1'), node('s2'), node('s3')];
 
 /**
- * Composante trop grande pour l'exploration exhaustive (au-delà de 14 nœuds) :
- * la recherche doit y rester heuristique, sans échouer. Dense, donc tout ordre
- * de parcours est un chemin valide.
+ * Composante trop dense pour être épuisée dans le budget d'exploration
+ * exhaustive : la recherche doit y rester heuristique, sans échouer. Dense, donc
+ * tout ordre de parcours est un chemin valide.
  */
 export const largeDense: GraphNode[] = Array.from(
   { length: 20 },
