@@ -170,7 +170,9 @@ flow-graph-engine/
 
 ## 7. CI/CD — GitHub Actions
 
-- Workflow `ci.yml` : sur chaque push/PR → `npm ci`, `npm run lint`, `npm test`, `npm run build`.
+- Workflow `ci.yml` : sur push vers `main` et `develop`, et sur PR → `npm ci`, `npm run lint`,
+  `npm test`, `npm run build`. `develop` n'y figurait pas avant la 0.3.1 : tout le travail y
+  vivant, la CI ne tournait qu'au merge sur `main`.
 - Publication npm : déclenchée sur un tag `vX.Y.Z` (semver strict), job séparé qui build
   puis publie via le **Trusted Publishing (OIDC)** — aucun secret, aucun `NPM_TOKEN`.
   npm ayant restreint les tokens « bypass 2FA » en août 2026 (ils perdent le droit de
