@@ -182,6 +182,11 @@ flow-graph-engine/
   la page du paquet : *Settings* → *Trusted publisher* → dépôt `jpolitel/flow-graph-engine`
   + fichier de workflow `publish.yml`.
   La provenance est générée automatiquement, sans passer `--provenance`.
+  **409 de Sigstore** (`TLOG_CREATE_ENTRY_ERROR`, « an equivalent entry already exists ») : npm
+  abandonne avant d'envoyer l'archive quand l'enregistrement de la provenance est rejoué, si
+  bien que rien n'est publié. Rencontré sur la 0.3.1. L'étape de publication retente donc
+  jusqu'à 4 fois sur ce seul code, et s'arrête sans erreur si la version est déjà sur le
+  registre ; un job relancé à la main ne peut donc pas échouer pour cause de doublon.
 - Pas de déploiement, c'est une lib pure — la CI sert uniquement de garde-fou qualité +
   publication.
 

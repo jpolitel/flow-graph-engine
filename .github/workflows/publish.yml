@@ -56,5 +56,51 @@ jobs:
       # Aucun NODE_AUTH_TOKEN : l'authentification passe par l'OIDC ci-dessus.
       # La provenance est générée automatiquement, et l'accès public vient de
       # publishConfig dans le package.json.
+      #
+      # Résistance au 409 de Sigstore (TLOG_CREATE_ENTRY_ERROR) : npm enregistre
+      # l'attestation de provenance dans le journal de transparence, et si la
+      # réponse se perd, sa propre nouvelle tentative reçoit « an equivalent entry
+      # already exists ». npm abandonne alors AVANT d'envoyer l'archive : rien
+      # n'est publié et republier la même version est sans risque. Cas rencontré
+      # sur la 0.3.1, résolu à la main par « Re-run jobs ».
+      #
+      # D'où : jusqu'à 4 tentatives espacées, uniquement sur ce 409 — toute autre
+      # erreur échoue aussitôt. Avant chaque tentative, on vérifie si la version
+      # est déjà sur le registre (publication réussie dont la réponse se serait
+      # perdue, ou job relancé) : dans ce cas, il n'y a plus rien à faire.
       - name: Publication
-        run: npm publish
+        run: |
+          NOM="$(node -p "require('./package.json').name")"
+          VERSION="$(node -p "require('./package.json').version")"
+
+          deja_publiee() {
+            [ "$(npm view "$NOM@$VERSION" version 2>/dev/null)" = "$VERSION" ]
+          }
+
+          for tentative in 1 2 3 4; do
+            if deja_publiee; then
+              echo "::notice::$NOM@$VERSION est déjà sur le registre, rien à publier."
+              exit 0
+            fi
+
+            set +e
+            npm publish 2>&1 | tee "$RUNNER_TEMP/publish.log"
+            statut=${PIPESTATUS[0]}
+            set -e
+            [ "$statut" -eq 0 ] && exit 0
+
+            if ! grep -q 'TLOG_CREATE_ENTRY_ERROR' "$RUNNER_TEMP/publish.log"; then
+              echo "::error::Échec de npm publish sans rapport avec le 409 de Sigstore."
+              exit "$statut"
+            fi
+
+            attente=$((tentative * 20))
+            echo "::warning::409 de Sigstore (tentative $tentative/4), nouvel essai dans ${attente} s."
+            sleep "$attente"
+          done
+
+          # Dernière chance : le registre peut mettre un moment à refléter une
+          # publication qui a en fait abouti.
+          if deja_publiee; then exit 0; fi
+          echo "::error::Toujours en échec après 4 tentatives sur le 409 de Sigstore."
+          exit 1
