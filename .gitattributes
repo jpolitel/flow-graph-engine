@@ -1,0 +1,7 @@
+# Fins de ligne normalisées en LF partout, working tree Windows compris.
+#
+# Sans ce fichier, `core.autocrlf=true` (défaut de Git for Windows) déploie des
+# CRLF sur disque alors que Prettier attend des LF : `npm run lint` échoue en
+# local sur des fichiers que personne n'a touchés, et passe en CI sous Linux.
+# `eol=lf` a priorité sur `core.autocrlf` et supprime cet écart.
+* text=auto eol=lf
